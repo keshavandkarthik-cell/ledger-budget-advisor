@@ -53,7 +53,7 @@ npm start
   when the call fires). That's an inherent trade-off of "no server," not a
   bug — just don't put a key you care about into a page other people can
   load with their own browser's devtools open.
-- **Bank statement import**: the Spending tab can parse a bank/UPI CSV
+- **Bank statement import**: the Spending tab can parse a bank CSV
   export and guess categories from the transaction description before you
   confirm the import — see `data.js`'s `parseStatement`.
 - **Data model**: `remainingMonths` and `interestRate` on EMIs aren't used in

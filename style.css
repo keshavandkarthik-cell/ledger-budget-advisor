@@ -1,200 +1,416 @@
+/* Ledger — a glass ledger book: deep pine-green ruled paper under frosted
+   glass panels, brass ink for totals and actions. Numbers in monospace,
+   like a real ledger's tabular columns. */
+
+:root {
+  --bg-0: #0a2a20;
+  --bg-1: #123d2c;
+  --bg-2: #0e3327;
+
+  --surface: rgba(255, 255, 255, 0.065);
+  --surface-strong: rgba(255, 255, 255, 0.12);
+  --surface-input: rgba(255, 255, 255, 0.055);
+  --border: rgba(255, 255, 255, 0.15);
+  --border-strong: rgba(255, 255, 255, 0.26);
+
+  --ink: #f5f1e6;
+  --ink-muted: #a3c2b3;
+  --ink-faint: #6f8f7f;
+
+  --gold: #d9a85c;
+  --gold-strong: #f0cb8b;
+  --gold-ink: #2a2013;
+
+  --negative: #e2725b;
+  --positive: #8fd9b6;
+
+  --shadow: rgba(4, 20, 14, 0.45);
+
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", "SF Mono", Menlo, monospace;
+
+  --radius: 18px;
+}
+
 * { box-sizing: border-box; }
 
 body {
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-  max-width: 720px;
+  font-family: var(--font-body);
+  max-width: 760px;
   margin: 0 auto;
-  padding: 24px 16px 80px;
-  color: #1a1a1a;
-  background: #fafafa;
+  padding: 40px 20px 96px;
+  color: var(--ink);
+  background-color: var(--bg-0);
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(245, 241, 230, 0.05) 0,
+      rgba(245, 241, 230, 0.05) 1px,
+      transparent 1px,
+      transparent 34px
+    ),
+    radial-gradient(ellipse 900px 480px at 12% -8%, rgba(217, 168, 92, 0.16), transparent 60%),
+    radial-gradient(ellipse 700px 500px at 100% 0%, rgba(143, 217, 182, 0.08), transparent 55%),
+    linear-gradient(165deg, var(--bg-1) 0%, var(--bg-0) 55%, var(--bg-2) 100%);
+  background-attachment: fixed;
+  min-height: 100vh;
 }
 
-header { margin-bottom: 16px; }
-header h1 { margin: 0 0 4px; }
-.sub { color: #666; margin: 0; }
+/* ---------- Header ---------- */
+
+header { margin-bottom: 28px; }
+
+header h1 {
+  margin: 0 0 6px;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+header h1 .brand {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 2.5rem;
+  letter-spacing: -0.01em;
+  color: var(--gold-strong);
+  position: relative;
+  padding-bottom: 6px;
+}
+
+/* A double rule under the wordmark, the way a ledger underlines a total. */
+header h1 .brand::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: -4px;
+  bottom: 0;
+  height: 4px;
+  border-bottom: 1.5px solid var(--gold);
+  border-top: 1.5px solid var(--gold);
+  opacity: 0.75;
+}
+
+header h1 .role {
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 1.05rem;
+  color: var(--ink-muted);
+}
+
+.sub { color: var(--ink-muted); margin: 10px 0 0; font-size: 0.95rem; }
+
+/* ---------- Tabs ---------- */
 
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid #e2e2e2;
+  gap: 2px;
+  margin-bottom: 24px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 8px 24px var(--shadow);
 }
 
 .tab-btn {
-  padding: 8px 14px;
+  padding: 9px 16px;
   border: none;
+  border-radius: 9px;
   background: none;
-  color: #666;
-  font-size: 0.95rem;
+  color: var(--ink-muted);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 500;
   cursor: pointer;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
-.tab-btn:hover { color: #1a1a1a; }
+.tab-btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.05); }
 
 .tab-btn.active {
-  color: #2f6f4f;
-  border-bottom-color: #2f6f4f;
+  color: var(--gold-ink);
+  background: var(--gold);
   font-weight: 600;
 }
 
+/* ---------- Glass cards ---------- */
+
 .card {
-  background: #fff;
-  border: 1px solid #e2e2e2;
-  border-radius: 8px;
-  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
   margin-bottom: 16px;
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: 0 12px 40px var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-.card h2 { margin-top: 0; font-size: 1.1rem; }
+.card h2 {
+  margin: 0 0 16px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.3rem;
+  color: var(--ink);
+}
+
+.card h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+/* ---------- Forms & inputs ---------- */
 
 .row-form {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
-.row-form input {
-  flex: 1 1 140px;
-  padding: 8px;
-  border: 1px solid #ccc;
-  border-radius: 6px;
+.row-form input,
+.field select,
+.field input,
+#import-table input {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-input);
+  color: var(--ink);
+  font-family: var(--font-body);
   font-size: 0.95rem;
 }
 
-.row-form button, #analyze-btn {
-  padding: 8px 16px;
+/* Only .row-form's inputs live in a row flex container, so only they
+   need a flex-basis - applying it to .field's column layout would set a
+   height basis instead and stretch those inputs vertically. */
+.row-form input { flex: 1 1 140px; }
+
+.row-form input::placeholder,
+.field input::placeholder { color: var(--ink-faint); }
+
+.row-form input:focus,
+.field select:focus,
+.field input:focus,
+#import-table input:focus,
+#statement-file:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(217, 168, 92, 0.22);
+}
+
+.field select { color-scheme: dark; }
+
+.row-form button,
+#analyze-btn,
+#import-confirm-btn,
+#settings-form > button {
+  padding: 10px 20px;
   border: none;
-  border-radius: 6px;
-  background: #2f6f4f;
-  color: #fff;
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--gold-strong), var(--gold));
+  color: var(--gold-ink);
+  font-family: var(--font-body);
+  font-weight: 600;
   cursor: pointer;
   font-size: 0.95rem;
+  transition: filter 0.15s ease, transform 0.1s ease;
 }
 
-.row-form button:hover, #analyze-btn:hover { background: #26593f; }
+.row-form button:hover,
+#analyze-btn:hover,
+#import-confirm-btn:hover,
+#settings-form > button:hover { filter: brightness(1.08); }
 
-.item-list { list-style: none; padding: 0; margin: 0 0 8px; }
+.row-form button:active,
+#analyze-btn:active,
+#import-confirm-btn:active,
+#settings-form > button:active { transform: translateY(1px); }
+
+#import-confirm-btn:disabled {
+  background: var(--surface-strong);
+  color: var(--ink-faint);
+  cursor: not-allowed;
+}
+
+/* ---------- Item lists ---------- */
+
+.item-list { list-style: none; padding: 0; margin: 0 0 12px; }
 
 .item-list li {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 6px 0;
-  border-bottom: 1px solid #f0f0f0;
+  gap: 12px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--border);
   font-size: 0.95rem;
+}
+
+.item-list li:last-child { border-bottom: none; }
+
+.item-list li span {
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
 .item-list li button {
   background: none;
   border: none;
-  color: #b33;
+  color: var(--negative);
   cursor: pointer;
-  font-size: 0.85rem;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  flex-shrink: 0;
 }
 
-.total { font-weight: 600; margin: 8px 0 0; }
+.item-list li button:hover { text-decoration: underline; }
+
+.total {
+  font-weight: 500;
+  margin: 8px 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-strong);
+  color: var(--ink-muted);
+  font-size: 0.95rem;
+}
+
+.total .figure {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 1.15rem;
+  color: var(--gold-strong);
+  font-variant-numeric: tabular-nums;
+  margin-left: 4px;
+}
+
+/* ---------- Insights ---------- */
 
 .analysis-card { text-align: left; }
 
-#analyze-btn { width: 100%; margin-bottom: 12px; }
+#analyze-btn { width: 100%; margin-bottom: 14px; }
 
 .analysis-output {
   white-space: pre-wrap;
-  line-height: 1.5;
-  padding: 12px;
-  background: #f4f8f5;
-  border-radius: 6px;
+  line-height: 1.6;
+  padding: 16px;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: 12px;
   min-height: 20px;
+  color: var(--ink);
 }
 
-.analysis-output.loading { color: #888; font-style: italic; }
-.analysis-output.error { color: #b33; }
+.analysis-output.loading { color: var(--ink-muted); font-style: italic; }
+.analysis-output.error { color: var(--negative); }
+
+/* ---------- Statement import ---------- */
 
 .import-block {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid #f0f0f0;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border-strong);
 }
 
-.import-block h3 { margin: 0 0 4px; font-size: 0.95rem; }
-.import-block .hint { margin: 0 0 8px; color: #666; font-size: 0.85rem; }
+.import-block h3 { margin: 0 0 4px; font-size: 1.05rem; }
+.import-block .hint { margin: 0 0 10px; color: var(--ink-muted); font-size: 0.85rem; }
+
+#statement-file {
+  color: var(--ink-muted);
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+}
 
 .import-table {
   width: 100%;
   border-collapse: collapse;
-  margin: 12px 0;
+  margin: 14px 0;
   font-size: 0.85rem;
 }
 
-.import-table th, .import-table td {
+.import-table th {
   text-align: left;
-  padding: 4px 6px;
-  border-bottom: 1px solid #f0f0f0;
+  padding: 6px;
+  color: var(--ink-muted);
+  font-weight: 500;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.import-table td {
+  text-align: left;
+  padding: 6px;
+  border-bottom: 1px solid var(--border);
 }
 
 .import-table input[type="text"],
 .import-table input[type="number"],
 .import-table input[type="date"] {
   width: 100%;
-  padding: 4px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
+  padding: 6px 8px;
   font-size: 0.85rem;
 }
 
-#import-confirm-btn {
-  padding: 8px 16px;
-  border: none;
-  border-radius: 6px;
-  background: #2f6f4f;
-  color: #fff;
-  cursor: pointer;
-  font-size: 0.95rem;
-}
-
-#import-confirm-btn:hover { background: #26593f; }
-#import-confirm-btn:disabled { background: #999; cursor: not-allowed; }
+/* ---------- Account tab ---------- */
 
 #settings-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   align-items: flex-start;
-  max-width: 360px;
+  max-width: 380px;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   width: 100%;
 }
 
-.field span:first-child { font-size: 0.9rem; font-weight: 600; }
-
-.field select, .field input {
-  padding: 8px;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  font-size: 0.95rem;
+.field span:first-child {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
-#settings-form .hint { color: #666; font-size: 0.8rem; }
+#settings-form .hint { color: var(--ink-muted); font-size: 0.82rem; }
 
-#settings-form > button {
-  padding: 8px 16px;
-  border: none;
-  border-radius: 6px;
-  background: #2f6f4f;
-  color: #fff;
-  cursor: pointer;
-  font-size: 0.95rem;
+.card > .hint {
+  color: var(--ink-faint);
+  font-size: 0.85rem;
+  line-height: 1.55;
 }
 
-#settings-form > button:hover { background: #26593f; }
+.card a { color: var(--gold-strong); }
 
-.card > .hint { color: #666; font-size: 0.85rem; }
+/* ---------- Motion & accessibility ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .row-form button, #analyze-btn, #import-confirm-btn, #settings-form > button, .tab-btn {
+    transition: none;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold-strong);
+  outline-offset: 2px;
+}
+
+@media (max-width: 520px) {
+  header h1 .brand { font-size: 2rem; }
+  .card { padding: 18px; }
+  .row-form { flex-direction: column; }
+  .row-form input, .row-form button { width: 100%; flex: 0 0 auto; }
+}

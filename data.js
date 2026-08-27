@@ -217,7 +217,7 @@ Write your response directly to the person, second person ("you"), no headers or
 }
 
 // ---------- Statement import (was statementImport.js) ----------
-// Turns a raw bank/UPI CSV export into candidate `spending` rows. Only
+// Turns a raw bank statement CSV export into candidate `spending` rows. Only
 // parses and guesses - the caller decides what actually gets saved,
 // after the user reviews the preview table.
 
