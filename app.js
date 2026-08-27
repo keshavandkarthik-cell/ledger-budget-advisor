@@ -1,4 +1,6 @@
-// app.js — plain vanilla JS, no framework needed for this.
+// app.js — plain vanilla JS. All data lives in this browser's localStorage
+// (see data.js); nothing is sent anywhere except the Gemini call you
+// trigger yourself from the Insights tab.
 
 const sections = [
   { name: "income", listId: "income-list", totalId: "income-total", formId: "income-form" },
@@ -7,19 +9,8 @@ const sections = [
   { name: "spending", listId: "spending-list", totalId: "spending-total", formId: "spending-form" },
 ];
 
-// Updated once /api/settings resolves; ₹ is just the pre-load default.
+// Updated once settings load; ₹ is just the pre-load default.
 let currencySymbol = "₹";
-
-async function fetchJSON(url, options) {
-  const res = await fetch(url, options);
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `Request failed: ${res.status}`);
-  }
-  // DELETE returns no body
-  if (res.status === 204) return null;
-  return res.json();
-}
 
 function itemLabel(name, item) {
   if (name === "income") return `${item.name} — ${currencySymbol}${item.amount}/mo`;
@@ -35,8 +26,8 @@ function itemLabel(name, item) {
   return JSON.stringify(item);
 }
 
-async function loadSection({ name, listId, totalId }) {
-  const items = await fetchJSON(`/api/${name}`);
+function loadSection({ name, listId, totalId }) {
+  const items = readAll(name);
   const list = document.getElementById(listId);
   list.innerHTML = "";
 
@@ -49,8 +40,8 @@ async function loadSection({ name, listId, totalId }) {
 
     const del = document.createElement("button");
     del.textContent = "remove";
-    del.addEventListener("click", async () => {
-      await fetchJSON(`/api/${name}/${item.id}`, { method: "DELETE" });
+    del.addEventListener("click", () => {
+      remove(name, item.id);
       loadSection({ name, listId, totalId });
     });
 
@@ -64,7 +55,7 @@ async function loadSection({ name, listId, totalId }) {
 
 function wireForm({ name, formId, listId, totalId }) {
   const form = document.getElementById(formId);
-  form.addEventListener("submit", async (e) => {
+  form.addEventListener("submit", (e) => {
     e.preventDefault();
     const formData = new FormData(form);
     const payload = {};
@@ -74,11 +65,7 @@ function wireForm({ name, formId, listId, totalId }) {
         ? Number(value)
         : value;
     }
-    await fetchJSON(`/api/${name}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    insert(name, payload);
     form.reset();
     loadSection({ name, listId, totalId });
   });
@@ -103,9 +90,6 @@ document.getElementById("tabs").addEventListener("click", (e) => {
 
 sections.forEach(wireForm);
 
-// Currency has to be known before totals are rendered, so settings load first.
-loadSettings().then(loadAll);
-
 // ---------- Statement import ----------
 const statementFile = document.getElementById("statement-file");
 const importError = document.getElementById("import-error");
@@ -122,14 +106,13 @@ function showImportError(message) {
 function renderImportRows(transactions) {
   importRows.innerHTML = "";
 
-  transactions.forEach((tx, i) => {
+  transactions.forEach((tx) => {
     const tr = document.createElement("tr");
 
     const checkCell = document.createElement("td");
     const check = document.createElement("input");
     check.type = "checkbox";
     check.checked = true;
-    check.dataset.index = i;
     checkCell.appendChild(check);
 
     const dateCell = document.createElement("td");
@@ -167,7 +150,6 @@ function renderImportRows(transactions) {
     tr.appendChild(noteCell);
     tr.appendChild(categoryCell);
     tr.appendChild(amountCell);
-    tr.dataset.row = "1";
     importRows.appendChild(tr);
   });
 
@@ -184,11 +166,14 @@ statementFile.addEventListener("change", async () => {
 
   try {
     const csv = await file.text();
-    const { transactions } = await fetchJSON("/api/spending/parse-statement", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ csv }),
-    });
+    const { transactions, unmapped } = parseStatement(csv);
+
+    if (unmapped) {
+      showImportError(
+        "Couldn't recognize this statement's columns. Expected a date, description, and debit/amount column."
+      );
+      return;
+    }
 
     if (transactions.length === 0) {
       showImportError("No spending transactions found in that file.");
@@ -201,7 +186,7 @@ statementFile.addEventListener("change", async () => {
   }
 });
 
-importConfirmBtn.addEventListener("click", async () => {
+importConfirmBtn.addEventListener("click", () => {
   const rows = Array.from(importRows.querySelectorAll("tr"));
   const items = [];
 
@@ -222,21 +207,19 @@ importConfirmBtn.addEventListener("click", async () => {
     return;
   }
 
-  importConfirmBtn.disabled = true;
-  try {
-    await fetchJSON("/api/spending/import", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items }),
+  for (const item of items) {
+    insert("spending", {
+      category: item.category || "uncategorized",
+      amount: Number(item.amount),
+      note: item.note || "",
+      date: item.date || undefined,
+      source: "import",
     });
-    importPreview.hidden = true;
-    statementFile.value = "";
-    loadSection({ name: "spending", listId: "spending-list", totalId: "spending-total" });
-  } catch (err) {
-    showImportError(err.message);
-  } finally {
-    importConfirmBtn.disabled = false;
   }
+
+  importPreview.hidden = true;
+  statementFile.value = "";
+  loadSection({ name: "spending", listId: "spending-list", totalId: "spending-total" });
 });
 
 // ---------- Account settings (currency + Gemini key) ----------
@@ -246,53 +229,42 @@ const geminiKeyStatus = document.getElementById("gemini-key-status");
 const settingsForm = document.getElementById("settings-form");
 const settingsStatus = document.getElementById("settings-status");
 
-async function loadSettings() {
-  try {
-    const [currencies, settings] = await Promise.all([
-      fetchJSON("/api/currencies"),
-      fetchJSON("/api/settings"),
-    ]);
-
-    currencySelect.innerHTML = "";
-    for (const c of currencies) {
-      const opt = document.createElement("option");
-      opt.value = c.code;
-      opt.textContent = `${c.code} — ${c.name} (${c.symbol})`;
-      if (c.code === settings.currency) opt.selected = true;
-      currencySelect.appendChild(opt);
-    }
-
-    currencySymbol =
-      (currencies.find((c) => c.code === settings.currency) || {}).symbol || "₹";
-
-    geminiKeyStatus.textContent = settings.geminiApiKeySet
-      ? `Current key: ${settings.geminiApiKeyMasked}`
-      : "No key set yet — insights won't work until you add one.";
-  } catch (err) {
-    settingsStatus.textContent = `Couldn't load settings: ${err.message}`;
-  }
+function maskKey(key) {
+  if (!key) return "";
+  if (key.length <= 8) return "••••";
+  return `${key.slice(0, 4)}…${key.slice(-4)}`;
 }
 
-settingsForm.addEventListener("submit", async (e) => {
+function loadSettings() {
+  const settings = readSettings();
+
+  currencySelect.innerHTML = "";
+  for (const c of CURRENCIES) {
+    const opt = document.createElement("option");
+    opt.value = c.code;
+    opt.textContent = `${c.code} — ${c.name} (${c.symbol})`;
+    if (c.code === settings.currency) opt.selected = true;
+    currencySelect.appendChild(opt);
+  }
+
+  currencySymbol = symbolFor(settings.currency);
+
+  geminiKeyStatus.textContent = settings.geminiApiKey
+    ? `Current key: ${maskKey(settings.geminiApiKey)}`
+    : "No key set yet — insights won't work until you add one.";
+}
+
+settingsForm.addEventListener("submit", (e) => {
   e.preventDefault();
-  settingsStatus.textContent = "Saving…";
 
   const payload = { currency: currencySelect.value };
   if (geminiKeyInput.value.trim()) payload.geminiApiKey = geminiKeyInput.value.trim();
 
-  try {
-    await fetchJSON("/api/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    geminiKeyInput.value = "";
-    settingsStatus.textContent = "Saved.";
-    await loadSettings();
-    loadAll();
-  } catch (err) {
-    settingsStatus.textContent = `Couldn't save: ${err.message}`;
-  }
+  writeSettings(payload);
+  geminiKeyInput.value = "";
+  settingsStatus.textContent = "Saved.";
+  loadSettings();
+  loadAll();
 });
 
 // ---------- Analysis ----------
@@ -305,9 +277,21 @@ analyzeBtn.addEventListener("click", async () => {
   analyzeBtn.disabled = true;
 
   try {
-    const result = await fetchJSON("/api/analyze", { method: "POST" });
+    const settings = readSettings();
+    if (!settings.geminiApiKey) {
+      throw new Error("No Gemini API key set. Add one in the Account tab.");
+    }
+
+    const summary = buildSummary({
+      income: readAll("income"),
+      emis: readAll("emis"),
+      bills: readAll("bills"),
+      spending: readAll("spending"),
+    });
+
+    const insight = await callGemini(summary, symbolFor(settings.currency), settings.geminiApiKey);
     output.className = "analysis-output";
-    output.textContent = result.insight;
+    output.textContent = insight;
   } catch (err) {
     output.className = "analysis-output error";
     output.textContent = `Couldn't get an analysis: ${err.message}`;
@@ -315,3 +299,7 @@ analyzeBtn.addEventListener("click", async () => {
     analyzeBtn.disabled = false;
   }
 });
+
+// Currency has to be known before totals are rendered, so settings load first.
+loadSettings();
+loadAll();

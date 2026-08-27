@@ -3,55 +3,59 @@
 Track income, EMIs, bills, and spending — and get an AI-generated read on what
 to cut back on, based on your actual numbers.
 
+Fully static — no server, no database, no build step. Runs on GitHub Pages.
+
 ## How it's built
 
-- **Backend**: Node + Express. No database — each "table" (income, emis,
-  bills, spending) is just a JSON file in `data/`, created automatically on
-  first use.
-- **Frontend**: plain HTML/CSS/JS, no framework. `public/index.html` +
-  `public/app.js`.
+- **Everything runs in the browser**: plain HTML/CSS/JS, no framework, no
+  build step. `index.html` + `app.js` + `data.js`.
+- **Storage**: `localStorage`, in this browser, on this device. There's no
+  server and nothing is synced — data lives wherever you open the page.
 - **Math vs AI split**: all totals, ratios, and month-over-month comparisons
-  are computed in plain JS (`analysis.js`). The AI is only used to turn those
-  already-correct numbers into a plain-language "here's what to cut"
-  paragraph — it never does the arithmetic itself.
+  are computed in plain JS (`data.js`, the `buildSummary`/`buildAnalysisPrompt`
+  functions). The AI is only used to turn those already-correct numbers into
+  a plain-language "here's what to cut" paragraph — it never does the
+  arithmetic itself.
+- **AI calls**: when you press "Analyze my budget", the browser calls
+  Google's Gemini `generateContent` API directly, using the key you enter in
+  the Account tab. The key is stored in `localStorage` and sent straight to
+  Google — nothing passes through any server of ours, because there isn't
+  one.
 
-## Setup
+## Running it
 
-1. Install dependencies:
-   ```
-   npm install
-   ```
+Just open `index.html`, or serve the folder with any static file server:
 
-2. Set your Gemini API key as an environment variable:
-   ```
-   export GEMINI_API_KEY=AIza...
-   ```
-   (On Windows: `set GEMINI_API_KEY=AIza...`)
+```
+npm start
+```
 
-   Get a free key at https://aistudio.google.com/apikey if you don't have one.
+(runs `npx serve .`). Then open the printed local URL.
 
-3. Start the server:
-   ```
-   npm start
-   ```
+## Deploying to GitHub Pages
 
-4. Open http://localhost:3000
+1. Push this repo to GitHub.
+2. In the repo's Settings → Pages, set the source to the `main` branch, root
+   folder.
+3. GitHub gives you a URL like `https://<user>.github.io/<repo>/` — that's it,
+   no further config needed.
 
 ## Notes / where to take this next
 
-- **Storage**: JSON files are fine for one user on your own machine. If you
-  want multiple users or to deploy this publicly, swap `storage.js` for a
-  real database (SQLite is the easiest next step, then Postgres).
-- **Model**: defaults to `gemini-3.5-flash`, which is plenty for turning
-  numbers into a paragraph. Override with `GEMINI_MODEL=gemini-3.7-flash` as
-  an env var if you want Google's newer flash model instead.
-- **Auth**: there's none right now — anyone with access to the server can see
-  and edit the data. Fine for local/personal use, not fine for a public
-  deploy.
-- **Bank statement import**: right now everything is entered manually. Since
-  you've already built statement-parsing for other tools, that's the natural
-  next feature — parse a PDF/CSV statement and auto-populate `spending`
-  instead of typing each line.
+- **Data doesn't sync across devices.** Since storage is per-browser
+  `localStorage`, opening the page on your phone starts with an empty slate.
+  If you want cross-device sync, that needs a real backend + database again
+  (this repo used to have one — see git history for the Node/Express +
+  JSON-file version).
+- **The Gemini key is visible client-side.** Any static site that calls a
+  paid API directly from the browser has to expose the key to that browser
+  (visible in the Account tab, in `localStorage`, and in the Network tab
+  when the call fires). That's an inherent trade-off of "no server," not a
+  bug — just don't put a key you care about into a page other people can
+  load with their own browser's devtools open.
+- **Bank statement import**: the Spending tab can parse a bank/UPI CSV
+  export and guess categories from the transaction description before you
+  confirm the import — see `data.js`'s `parseStatement`.
 - **Data model**: `remainingMonths` and `interestRate` on EMIs aren't used in
   the analysis yet, but they're there so a future version can suggest
   prepayment vs. spreading things out.
