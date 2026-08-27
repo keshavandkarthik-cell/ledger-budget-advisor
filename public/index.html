@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dhana — Budget Advisor</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<header>
+  <h1>Dhana — Budget Advisor</h1>
+  <p class="sub">Track income, EMIs, bills, and spending. Let AI tell you what to cut.</p>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button class="tab-btn active" data-tab="income">Income</button>
+  <button class="tab-btn" data-tab="emis">EMIs</button>
+  <button class="tab-btn" data-tab="bills">Bills</button>
+  <button class="tab-btn" data-tab="spending">Spending</button>
+  <button class="tab-btn" data-tab="insights">Insights</button>
+  <button class="tab-btn" data-tab="account">Account</button>
+</nav>
+
+<main>
+
+  <section class="card tab-panel" data-tab="income">
+    <h2>Income</h2>
+    <form id="income-form" class="row-form">
+      <input type="text" name="name" placeholder="Source (e.g. Salary)" required />
+      <input type="number" name="amount" placeholder="Amount / month" required min="0" step="0.01" />
+      <button type="submit">Add</button>
+    </form>
+    <ul id="income-list" class="item-list"></ul>
+    <p class="total">Total monthly income: <span id="income-total">0</span></p>
+  </section>
+
+  <section class="card tab-panel" data-tab="emis" hidden>
+    <h2>EMIs</h2>
+    <form id="emi-form" class="row-form">
+      <input type="text" name="name" placeholder="Loan name" required />
+      <input type="number" name="amount" placeholder="EMI / month" required min="0" step="0.01" />
+      <input type="number" name="remainingMonths" placeholder="Months left" min="0" />
+      <input type="number" name="interestRate" placeholder="Interest %" min="0" step="0.01" />
+      <button type="submit">Add</button>
+    </form>
+    <ul id="emi-list" class="item-list"></ul>
+    <p class="total">Total EMI / month: <span id="emi-total">0</span></p>
+  </section>
+
+  <section class="card tab-panel" data-tab="bills" hidden>
+    <h2>Bills</h2>
+    <form id="bill-form" class="row-form">
+      <input type="text" name="name" placeholder="Bill (e.g. Rent, Wifi)" required />
+      <input type="number" name="amount" placeholder="Amount / month" required min="0" step="0.01" />
+      <button type="submit">Add</button>
+    </form>
+    <ul id="bill-list" class="item-list"></ul>
+    <p class="total">Total bills / month: <span id="bill-total">0</span></p>
+  </section>
+
+  <section class="card tab-panel" data-tab="spending" hidden>
+    <h2>Spending</h2>
+    <form id="spending-form" class="row-form">
+      <input type="text" name="category" placeholder="Category (e.g. Food)" required />
+      <input type="number" name="amount" placeholder="Amount" required min="0" step="0.01" />
+      <input type="text" name="note" placeholder="Note (optional)" />
+      <input type="date" name="date" />
+      <button type="submit">Add</button>
+    </form>
+    <ul id="spending-list" class="item-list"></ul>
+    <p class="total">Total spent this month: <span id="spending-total">0</span></p>
+
+    <div class="import-block">
+      <h3>Import from bank/UPI statement</h3>
+      <p class="hint">Upload a CSV export. We'll guess categories — review before importing.</p>
+      <input type="file" id="statement-file" accept=".csv,text/csv" />
+      <div id="import-error" class="analysis-output error" hidden></div>
+      <div id="import-preview" hidden>
+        <table id="import-table" class="import-table">
+          <thead>
+            <tr>
+              <th></th>
+              <th>Date</th>
+              <th>Description</th>
+              <th>Category</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody id="import-rows"></tbody>
+        </table>
+        <button id="import-confirm-btn" type="button">Import selected</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card tab-panel analysis-card" data-tab="insights" hidden>
+    <h2>What can I cut back on?</h2>
+    <button id="analyze-btn">Analyze my budget</button>
+    <div id="analysis-output" class="analysis-output"></div>
+  </section>
+
+  <section class="card tab-panel" data-tab="account" hidden>
+    <h2>Account</h2>
+
+    <form id="settings-form">
+      <label class="field">
+        <span>Currency</span>
+        <select id="currency-select" name="currency"></select>
+      </label>
+
+      <label class="field">
+        <span>Gemini API key</span>
+        <input type="password" id="gemini-key-input" name="geminiApiKey" placeholder="Enter to set/replace" autocomplete="off" />
+        <span class="hint" id="gemini-key-status"></span>
+      </label>
+
+      <button type="submit">Save settings</button>
+      <span class="hint" id="settings-status"></span>
+    </form>
+
+    <p class="hint">
+      Get a free Gemini key at
+      <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.
+      Leave the field blank to keep your current key.
+    </p>
+  </section>
+
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

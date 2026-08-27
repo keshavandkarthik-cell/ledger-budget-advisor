@@ -1,0 +1,5 @@
+node_modules/
+.DS_Store
+
+# Personal financial data and secrets (Gemini API key) - never commit these.
+data/*.json

@@ -1,0 +1,16 @@
+{
+  "name": "dhana-budget-advisor",
+  "version": "1.0.0",
+  "description": "Dhana - Budget Advisor: income/EMI/bills/spending tracker with AI-generated cutback suggestions",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
