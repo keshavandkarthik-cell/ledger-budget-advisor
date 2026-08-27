@@ -9,7 +9,7 @@
 // using the key you enter in the Account tab).
 
 // ---------- Storage (was storage.js, backed by fs) ----------
-const LS_PREFIX = "dhana:";
+const LS_PREFIX = "ledger:";
 
 function lsKey(name) {
   return LS_PREFIX + name;

@@ -1,7 +1,7 @@
 {
-  "name": "dhana-budget-advisor",
+  "name": "ledger-budget-advisor",
   "version": "1.0.0",
-  "description": "Dhana - Budget Advisor: static income/EMI/bills/spending tracker with AI-generated cutback suggestions",
+  "description": "Ledger - Budget Advisor: static income/EMI/bills/spending tracker with AI-generated cutback suggestions",
   "private": true,
   "scripts": {
     "start": "npx --yes serve ."

@@ -1,4 +1,4 @@
-# Dhana — Budget Advisor
+# Ledger — Budget Advisor
 
 Track income, EMIs, bills, and spending — and get an AI-generated read on what
 to cut back on, based on your actual numbers.
