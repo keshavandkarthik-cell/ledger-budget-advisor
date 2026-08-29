@@ -16,8 +16,8 @@ function itemLabel(name, item) {
   if (name === "income") return `${item.name} — ${currencySymbol}${item.amount}/mo`;
   if (name === "emis")
     return `${item.name} — ${currencySymbol}${item.amount}/mo${
-      item.remainingMonths ? ` · ${item.remainingMonths} mo left` : ""
-    }${item.interestRate ? ` · ${item.interestRate}%` : ""}`;
+      item.remainingMonths != null ? ` · ${item.remainingMonths} mo left` : ""
+    }${item.interestRate != null ? ` · ${item.interestRate}%` : ""}`;
   if (name === "bills") return `${item.name} — ${currencySymbol}${item.amount}/mo`;
   if (name === "spending")
     return `${item.category} — ${currencySymbol}${item.amount}${item.note ? ` · ${item.note}` : ""}${
@@ -72,7 +72,15 @@ function wireForm({ name, formId, listId, totalId }) {
 }
 
 function loadAll() {
-  sections.forEach(loadSection);
+  // Each section renders independently - one bad section's data must
+  // never stop forEach partway through and leave the rest unrendered.
+  sections.forEach((section) => {
+    try {
+      loadSection(section);
+    } catch (err) {
+      console.error(`Failed to load section "${section.name}"`, err);
+    }
+  });
 }
 
 // ---------- Tabs ----------
@@ -231,8 +239,9 @@ const settingsStatus = document.getElementById("settings-status");
 
 function maskKey(key) {
   if (!key) return "";
-  if (key.length <= 8) return "••••";
-  return `${key.slice(0, 4)}…${key.slice(-4)}`;
+  const str = String(key);
+  if (str.length <= 8) return "••••";
+  return `${str.slice(0, 4)}…${str.slice(-4)}`;
 }
 
 function loadSettings() {
@@ -300,6 +309,13 @@ analyzeBtn.addEventListener("click", async () => {
   }
 });
 
-// Currency has to be known before totals are rendered, so settings load first.
-loadSettings();
+// Currency has to be known before totals are rendered, so settings load
+// first. Wrapped defensively: one unexpected value in settings (e.g.
+// corrupted localStorage) must never stop loadAll() from running -
+// otherwise every section silently stays empty on load.
+try {
+  loadSettings();
+} catch (err) {
+  console.error("Failed to load settings, falling back to defaults", err);
+}
 loadAll();

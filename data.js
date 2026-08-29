@@ -18,7 +18,11 @@ function lsKey(name) {
 function readAll(name) {
   try {
     const raw = localStorage.getItem(lsKey(name));
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    // Valid JSON but the wrong shape (e.g. a stray number or object) would
+    // otherwise pass through and blow up the first `for...of` over it.
+    return Array.isArray(parsed) ? parsed : [];
   } catch (err) {
     console.error(`Failed to read ${name} from localStorage, returning empty array`, err);
     return [];
@@ -77,6 +81,16 @@ const CURRENCIES = [
   { code: "SGD", symbol: "S$", name: "Singapore Dollar" },
   { code: "AED", symbol: "د.إ", name: "UAE Dirham" },
   { code: "JPY", symbol: "¥", name: "Japanese Yen" },
+  { code: "MYR", symbol: "RM", name: "Malaysian Ringgit" },
+  { code: "CNY", symbol: "¥", name: "Chinese Yuan" },
+  { code: "CHF", symbol: "Fr", name: "Swiss Franc" },
+  { code: "NZD", symbol: "NZ$", name: "New Zealand Dollar" },
+  { code: "HKD", symbol: "HK$", name: "Hong Kong Dollar" },
+  { code: "THB", symbol: "฿", name: "Thai Baht" },
+  { code: "IDR", symbol: "Rp", name: "Indonesian Rupiah" },
+  { code: "PHP", symbol: "₱", name: "Philippine Peso" },
+  { code: "KRW", symbol: "₩", name: "South Korean Won" },
+  { code: "ZAR", symbol: "R", name: "South African Rand" },
 ];
 
 function symbolFor(code) {
