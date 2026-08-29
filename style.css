@@ -207,7 +207,7 @@ header h1 .role {
 .field select { color-scheme: dark; }
 
 .row-form button,
-#analyze-btn,
+#chat-form button,
 #import-confirm-btn,
 #settings-form > button {
   padding: 10px 20px;
@@ -223,14 +223,20 @@ header h1 .role {
 }
 
 .row-form button:hover,
-#analyze-btn:hover,
+#chat-form button:hover,
 #import-confirm-btn:hover,
 #settings-form > button:hover { filter: brightness(1.08); }
 
 .row-form button:active,
-#analyze-btn:active,
+#chat-form button:active,
 #import-confirm-btn:active,
 #settings-form > button:active { transform: translateY(1px); }
+
+#chat-form button:disabled {
+  background: var(--surface-strong);
+  color: var(--ink-faint);
+  cursor: not-allowed;
+}
 
 #import-confirm-btn:disabled {
   background: var(--surface-strong);
@@ -291,11 +297,9 @@ header h1 .role {
   margin-left: 4px;
 }
 
-/* ---------- Insights ---------- */
+/* ---------- Insights (chat) ---------- */
 
 .analysis-card { text-align: left; }
-
-#analyze-btn { width: 100%; margin-bottom: 14px; }
 
 .analysis-output {
   white-space: pre-wrap;
@@ -310,6 +314,130 @@ header h1 .role {
 
 .analysis-output.loading { color: var(--ink-muted); font-style: italic; }
 .analysis-output.error { color: var(--negative); }
+
+.chat-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.chat-header h2 { margin: 0; }
+
+.chat-clear {
+  background: none;
+  border: none;
+  color: var(--ink-muted);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.chat-clear:hover { color: var(--negative); text-decoration: underline; }
+
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 460px;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-bottom: 14px;
+}
+
+.chat-empty {
+  padding: 8px 2px 4px;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
+.chat-empty p { margin: 0 0 12px; }
+
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chat-suggestion {
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-input);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.chat-suggestion:hover {
+  border-color: var(--gold);
+  background: rgba(217, 168, 92, 0.1);
+}
+
+.chat-bubble {
+  max-width: 82%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.chat-bubble.user {
+  align-self: flex-end;
+  background: linear-gradient(180deg, var(--gold-strong), var(--gold));
+  color: var(--gold-ink);
+  border-bottom-right-radius: 4px;
+}
+
+.chat-bubble.model {
+  align-self: flex-start;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  border-bottom-left-radius: 4px;
+}
+
+.chat-bubble.model.pending {
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.chat-bubble.error {
+  align-self: flex-start;
+  background: rgba(226, 114, 91, 0.12);
+  border: 1px solid rgba(226, 114, 91, 0.35);
+  color: var(--negative);
+  border-bottom-left-radius: 4px;
+}
+
+.chat-form {
+  display: flex;
+  gap: 10px;
+}
+
+.chat-form input {
+  flex: 1 1 auto;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-input);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+}
+
+.chat-form input::placeholder { color: var(--ink-faint); }
+
+.chat-form input:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(217, 168, 92, 0.22);
+}
 
 /* ---------- Statement import ---------- */
 
@@ -398,7 +526,7 @@ header h1 .role {
 /* ---------- Motion & accessibility ---------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .row-form button, #analyze-btn, #import-confirm-btn, #settings-form > button, .tab-btn {
+  .row-form button, #chat-form button, #import-confirm-btn, #settings-form > button, .tab-btn {
     transition: none;
   }
 }

@@ -98,9 +98,26 @@
   </section>
 
   <section class="card tab-panel analysis-card" data-tab="insights" hidden>
-    <h2>What can I cut back on?</h2>
-    <button id="analyze-btn">Analyze my budget</button>
-    <div id="analysis-output" class="analysis-output"></div>
+    <div class="chat-header">
+      <h2>Ask about your budget</h2>
+      <button id="chat-clear-btn" type="button" class="chat-clear" hidden>Clear conversation</button>
+    </div>
+
+    <div id="chat-messages" class="chat-messages">
+      <div class="chat-empty" id="chat-empty">
+        <p>Ask anything about your income, EMIs, bills, or spending — or start with a suggestion:</p>
+        <div class="chat-suggestions">
+          <button type="button" class="chat-suggestion" data-prompt="What can I realistically cut back on?">What can I cut back on?</button>
+          <button type="button" class="chat-suggestion" data-prompt="Is my EMI load too high for my income?">Is my EMI load too high?</button>
+          <button type="button" class="chat-suggestion" data-prompt="Where did most of my money go this month?">Where did my money go?</button>
+        </div>
+      </div>
+    </div>
+
+    <form id="chat-form" class="chat-form">
+      <input type="text" id="chat-input" placeholder="Ask a follow-up…" autocomplete="off" />
+      <button type="submit">Send</button>
+    </form>
   </section>
 
   <section class="card tab-panel" data-tab="account" hidden>
@@ -128,10 +145,11 @@
       Leave the field blank to keep your current key.
     </p>
     <p class="hint">
-      Everything on this page — income, EMIs, bills, spending, this key — is
-      stored only in this browser (localStorage), on this device. Nothing is
-      sent anywhere except a direct call to Google's Gemini API when you
-      press "Analyze my budget" on the Insights tab.
+      Everything on this page — income, EMIs, bills, spending, this key,
+      even your Insights conversation — is stored only in this browser
+      (localStorage), on this device. Nothing is sent anywhere except a
+      direct call to Google's Gemini API each time you send a message on
+      the Insights tab.
     </p>
   </section>
 

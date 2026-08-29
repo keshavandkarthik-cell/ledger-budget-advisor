@@ -276,21 +276,72 @@ settingsForm.addEventListener("submit", (e) => {
   loadAll();
 });
 
-// ---------- Analysis ----------
-const analyzeBtn = document.getElementById("analyze-btn");
-const output = document.getElementById("analysis-output");
+// ---------- Insights (chat) ----------
+// Conversation persists in localStorage as an array of
+// { role: "user"|"model", text }, mirroring exactly the shape Gemini's
+// API expects - so sending a message just means writing to that array
+// and handing the whole thing to callGeminiChat.
+const chatMessagesEl = document.getElementById("chat-messages");
+const chatEmptyEl = document.getElementById("chat-empty");
+const chatForm = document.getElementById("chat-form");
+const chatInput = document.getElementById("chat-input");
+const chatSendBtn = chatForm.querySelector("button");
+const chatClearBtn = document.getElementById("chat-clear-btn");
 
-analyzeBtn.addEventListener("click", async () => {
-  output.className = "analysis-output loading";
-  output.textContent = "Crunching your numbers…";
-  analyzeBtn.disabled = true;
+function renderChatMessages() {
+  const messages = readAll("chat");
+  chatMessagesEl.querySelectorAll(".chat-bubble").forEach((el) => el.remove());
+  chatEmptyEl.hidden = messages.length > 0;
+  chatClearBtn.hidden = messages.length === 0;
+
+  for (const m of messages) {
+    const bubble = document.createElement("div");
+    bubble.className = `chat-bubble ${m.role}`;
+    bubble.textContent = m.text;
+    chatMessagesEl.appendChild(bubble);
+  }
+  chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+}
+
+function addPendingBubble() {
+  const bubble = document.createElement("div");
+  bubble.className = "chat-bubble model pending";
+  bubble.textContent = "Thinking…";
+  chatMessagesEl.appendChild(bubble);
+  chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+  return bubble;
+}
+
+function addErrorBubble(message) {
+  const bubble = document.createElement("div");
+  bubble.className = "chat-bubble error";
+  bubble.textContent = message;
+  chatMessagesEl.appendChild(bubble);
+  chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+}
+
+async function sendChatMessage(text) {
+  const trimmed = text.trim();
+  if (!trimmed) return;
+
+  const settings = readSettings();
+  if (!settings.geminiApiKey) {
+    renderChatMessages();
+    addErrorBubble("No Gemini API key set. Add one in the Account tab.");
+    return;
+  }
+
+  const messages = readAll("chat");
+  messages.push({ role: "user", text: trimmed });
+  writeAll("chat", messages);
+  renderChatMessages();
+
+  chatInput.value = "";
+  chatInput.disabled = true;
+  chatSendBtn.disabled = true;
+  addPendingBubble();
 
   try {
-    const settings = readSettings();
-    if (!settings.geminiApiKey) {
-      throw new Error("No Gemini API key set. Add one in the Account tab.");
-    }
-
     const summary = buildSummary({
       income: readAll("income"),
       emis: readAll("emis"),
@@ -298,16 +349,44 @@ analyzeBtn.addEventListener("click", async () => {
       spending: readAll("spending"),
     });
 
-    const insight = await callGemini(summary, symbolFor(settings.currency), settings.geminiApiKey);
-    output.className = "analysis-output";
-    output.textContent = insight;
+    const reply = await callGeminiChat(
+      messages,
+      summary,
+      symbolFor(settings.currency),
+      settings.geminiApiKey
+    );
+
+    const updated = readAll("chat");
+    updated.push({ role: "model", text: reply });
+    writeAll("chat", updated);
+    renderChatMessages();
   } catch (err) {
-    output.className = "analysis-output error";
-    output.textContent = `Couldn't get an analysis: ${err.message}`;
+    // Not persisted: an error bubble shouldn't become part of the
+    // conversation history sent to Gemini on the next turn.
+    renderChatMessages();
+    addErrorBubble(`Couldn't get a reply: ${err.message}`);
   } finally {
-    analyzeBtn.disabled = false;
+    chatInput.disabled = false;
+    chatSendBtn.disabled = false;
+    chatInput.focus();
   }
+}
+
+chatForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  sendChatMessage(chatInput.value);
 });
+
+document.querySelectorAll(".chat-suggestion").forEach((btn) => {
+  btn.addEventListener("click", () => sendChatMessage(btn.dataset.prompt));
+});
+
+chatClearBtn.addEventListener("click", () => {
+  writeAll("chat", []);
+  renderChatMessages();
+});
+
+renderChatMessages();
 
 // Currency has to be known before totals are rendered, so settings load
 // first. Wrapped defensively: one unexpected value in settings (e.g.

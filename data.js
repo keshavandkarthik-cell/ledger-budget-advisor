@@ -184,7 +184,13 @@ function buildSummary({ income, emis, bills, spending }) {
   };
 }
 
-function buildAnalysisPrompt(summary, currencySymbol = "₹") {
+// Builds the system instruction for the Insights chat: a persona plus the
+// user's current numbers, already computed. Recomputed fresh on every
+// message sent (see callGeminiChat below), so if the user edits their
+// budget mid-conversation, the very next reply sees the updated numbers -
+// the model is only ever asked to talk about numbers we hand it, never to
+// calculate anything itself.
+function buildBudgetContext(summary, currencySymbol = "₹") {
   const categoryLines = summary.categories
     .map((c) => {
       const changeStr =
@@ -208,7 +214,7 @@ function buildAnalysisPrompt(summary, currencySymbol = "₹") {
     .map((b) => `- ${b.name}: ${currencySymbol}${b.amount}/mo`)
     .join("\n");
 
-  return `You are a blunt but kind personal finance assistant. Look at this person's real monthly numbers and tell them, in plain conversational language, what they can realistically cut back on. Be specific and reference actual numbers. Prioritize the ONE or TWO highest-leverage changes rather than listing everything. If something looks fine, say so briefly instead of inventing problems. Do not give investment or stock advice. Keep it under 180 words.
+  return `You are a blunt but kind personal finance assistant, chatting with the user about their own budget. Use ONLY the numbers below as ground truth - they are already computed, so never redo the arithmetic yourself or guess at numbers not given here. Be specific and reference actual numbers. Do not give investment or stock advice. Keep replies conversational and reasonably concise (a few sentences, unless the user asks for more detail); short bullet points are fine for listing multiple items, but avoid headers. It's fine to ask the user a clarifying question if that would genuinely help.
 
 MONTHLY INCOME: ${currencySymbol}${summary.totalIncome}
 
@@ -227,7 +233,7 @@ SUMMARY MATH (already computed, do not redo it):
 - Total spending this month: ${currencySymbol}${summary.totalSpendingThisMonth}
 - Leftover after fixed costs and spending: ${currencySymbol}${summary.leftoverAfterSpending}
 
-Write your response directly to the person, second person ("you"), no headers or bullet lists - just a short, clear paragraph or two.`;
+Address the user directly, second person ("you").`;
 }
 
 // ---------- Statement import (was statementImport.js) ----------
@@ -410,9 +416,13 @@ function parseStatement(csvText) {
 // ---------- Gemini call (was the /api/analyze route) ----------
 const GEMINI_MODEL = "gemini-3.5-flash";
 
-async function callGemini(summary, currencySymbol, apiKey) {
-  const prompt = buildAnalysisPrompt(summary, currencySymbol);
-
+// `history` is the full conversation so far: [{ role: "user"|"model", text }].
+// The last entry should be the user's newest message - Gemini has no
+// separate "send one message" call, the whole running transcript is
+// resent every turn. `summary`/`currencySymbol` build a fresh system
+// instruction each call, so budget edits mid-conversation take effect on
+// the very next reply.
+async function callGeminiChat(history, summary, currencySymbol, apiKey) {
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
     {
@@ -422,8 +432,9 @@ async function callGemini(summary, currencySymbol, apiKey) {
         "x-goog-api-key": apiKey,
       },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        // Thinking is off: this call only phrases numbers we already
+        systemInstruction: { parts: [{ text: buildBudgetContext(summary, currencySymbol) }] },
+        contents: history.map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
+        // Thinking is off: this call only talks about numbers we already
         // computed, so there's nothing for the model to reason through -
         // left on, its thinking tokens eat the maxOutputTokens budget
         // before any visible text comes out.
@@ -437,7 +448,17 @@ async function callGemini(summary, currencySymbol, apiKey) {
 
   if (!response.ok) {
     const errText = await response.text();
-    throw new Error(`AI request failed: ${errText}`);
+    // Google's error body is JSON with a human-readable .error.message -
+    // surface just that instead of dumping the whole raw JSON blob into a
+    // chat bubble. Falls back to the raw text if it doesn't parse.
+    let message = errText;
+    try {
+      const parsed = JSON.parse(errText);
+      if (parsed?.error?.message) message = parsed.error.message;
+    } catch {
+      // not JSON - use errText as-is
+    }
+    throw new Error(message);
   }
 
   const data = await response.json();
