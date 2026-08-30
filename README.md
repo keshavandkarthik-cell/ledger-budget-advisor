@@ -7,20 +7,42 @@ Fully static — no server, no database, no build step. Runs on GitHub Pages.
 
 ## How it's built
 
-- **Everything runs in the browser**: plain HTML/CSS/JS, no framework, no
-  build step. `index.html` + `app.js` + `data.js`.
+Plain HTML/CSS/JS, no framework, no build step, no bundler — `index.html`
+loads `js/main.js` as a native ES module, which imports everything else.
+One file per concern:
+
+| File | What it does |
+| --- | --- |
+| `js/state.js` | The one bit of state shared across modules: the active currency symbol |
+| `js/storage.js` | `localStorage`-backed CRUD + settings |
+| `js/currencies.js` | Supported currency list |
+| `js/analysis.js` | Budget math (`buildSummary`) + the AI's system instruction (`buildBudgetContext`) |
+| `js/statementImport.js` | Bank statement CSV parsing |
+| `js/gemini.js` | The Gemini API call — chat + tool calling. The only file that makes network requests |
+| `js/sections.js` | Income / EMIs / Bills / Spending tabs (CRUD UI) |
+| `js/tabs.js` | Top nav switching |
+| `js/statementImportUi.js` | Spending tab's CSV upload → preview → confirm flow |
+| `js/settingsUi.js` | Account tab (currency + Gemini key) |
+| `js/chat.js` | Insights tab — the chat itself |
+
 - **Storage**: `localStorage`, in this browser, on this device. There's no
   server and nothing is synced — data lives wherever you open the page.
 - **Math vs AI split**: all totals, ratios, and month-over-month comparisons
-  are computed in plain JS (`data.js`, the `buildSummary`/`buildAnalysisPrompt`
-  functions). The AI is only used to turn those already-correct numbers into
-  a plain-language "here's what to cut" paragraph — it never does the
-  arithmetic itself.
-- **AI calls**: when you press "Analyze my budget", the browser calls
-  Google's Gemini `generateContent` API directly, using the key you enter in
-  the Account tab. The key is stored in `localStorage` and sent straight to
-  Google — nothing passes through any server of ours, because there isn't
-  one.
+  are computed in plain JS (`analysis.js`'s `buildSummary`). The AI only
+  turns those already-correct numbers into conversation — it never does the
+  arithmetic itself. In practice, LLMs aren't perfectly reliable about
+  respecting that even when told to: the "✓ Spending updated" confirmation
+  shown after logging something is deliberately code-generated from
+  `buildSummary`, not AI-authored, specifically so the real totals are always
+  visible even on a turn where the model's own prose gets the math wrong.
+- **AI calls**: from the Insights tab, the browser calls Google's Gemini
+  `generateContent` API directly, using the key you enter in the Account
+  tab. Nothing passes through any server of ours, because there isn't one.
+  The model can also call two tools that run locally against `storage.js`:
+  `log_spending` (record a new transaction it heard about, in text or in an
+  attached receipt/statement) and `update_last_spending` (amend the one
+  most recently logged in the conversation, so a correction like "that was
+  for medication" doesn't create a duplicate).
 
 ## Running it
 
@@ -55,7 +77,12 @@ npm start
   load with their own browser's devtools open.
 - **Bank statement import**: the Spending tab can parse a bank CSV
   export and guess categories from the transaction description before you
-  confirm the import — see `data.js`'s `parseStatement`.
+  confirm the import — see `statementImport.js`'s `parseStatement`.
+- **Correcting a logged transaction**: `update_last_spending` only knows
+  about the single most recently chat-logged transaction *in the current
+  page session* (tracked in memory in `gemini.js`, not persisted) — a
+  correction has to come right after the original message, and reloading
+  the page resets it.
 - **Data model**: `remainingMonths` and `interestRate` on EMIs aren't used in
   the analysis yet, but they're there so a future version can suggest
   prepayment vs. spreading things out.
