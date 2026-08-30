@@ -216,6 +216,10 @@ function buildBudgetContext(summary, currencySymbol = "₹") {
 
   return `You are a blunt but kind personal finance assistant, chatting with the user about their own budget. Use ONLY the numbers below as ground truth - they are already computed, so never redo the arithmetic yourself or guess at numbers not given here. Be specific and reference actual numbers. Do not give investment or stock advice. Keep replies conversational and reasonably concise (a few sentences, unless the user asks for more detail); short bullet points are fine for listing multiple items, but avoid headers. It's fine to ask the user a clarifying question if that would genuinely help.
 
+If the user tells you about money they spent - in text, or in an attached receipt/photo/document - call log_spending to record it so it shows up in their Spending tab. Only log amounts they actually stated or that are clearly shown in an attachment; never invent one. The numbers below already include everything logged so far, so don't re-log something already reflected in them just because it comes up again in conversation.
+
+After a log_spending call, the numbers you're given above have ALREADY been updated to include what you just logged. When confirming, read "Total spending this month" and "Leftover after fixed costs and spending" directly from those numbers - do not add the just-logged amount to them yourself, that would double-count it.
+
 MONTHLY INCOME: ${currencySymbol}${summary.totalIncome}
 
 EMIs:
@@ -416,13 +420,60 @@ function parseStatement(csvText) {
 // ---------- Gemini call (was the /api/analyze route) ----------
 const GEMINI_MODEL = "gemini-3.5-flash";
 
-// `history` is the full conversation so far: [{ role: "user"|"model", text }].
-// The last entry should be the user's newest message - Gemini has no
-// separate "send one message" call, the whole running transcript is
-// resent every turn. `summary`/`currencySymbol` build a fresh system
-// instruction each call, so budget edits mid-conversation take effect on
-// the very next reply.
-async function callGeminiChat(history, summary, currencySymbol, apiKey) {
+// Lets the model record spending it hears about in the conversation (typed,
+// or read off an attached receipt/statement) instead of just talking about
+// it. We execute the call locally against `insert("spending", ...)` and
+// hand the result back to Gemini so it can confirm naturally.
+const LOG_SPENDING_TOOL = {
+  functionDeclarations: [
+    {
+      name: "log_spending",
+      description:
+        "Records one or more spending transactions the user described (in text or in an attached image/document), so they appear in the Spending tab.",
+      parameters: {
+        type: "OBJECT",
+        properties: {
+          transactions: {
+            type: "ARRAY",
+            items: {
+              type: "OBJECT",
+              properties: {
+                category: {
+                  type: "STRING",
+                  description:
+                    "Short category, e.g. Food, Transport, Shopping, Groceries, Utilities, Health, Rent, Subscriptions. Use uncategorized if unclear.",
+                },
+                amount: { type: "NUMBER", description: "Amount spent, as a positive number." },
+                note: { type: "STRING", description: "Optional short description of the purchase." },
+                date: {
+                  type: "STRING",
+                  description: "Date as YYYY-MM-DD if known; omit to default to today.",
+                },
+              },
+              required: ["category", "amount"],
+            },
+          },
+        },
+        required: ["transactions"],
+      },
+    },
+  ],
+};
+
+function parseGeminiError(errText) {
+  // Google's error body is JSON with a human-readable .error.message -
+  // surface just that instead of dumping the whole raw JSON blob into a
+  // chat bubble. Falls back to the raw text if it doesn't parse.
+  try {
+    const parsed = JSON.parse(errText);
+    if (parsed?.error?.message) return parsed.error.message;
+  } catch {
+    // not JSON - fall through to raw text
+  }
+  return errText;
+}
+
+async function generateContent(body, apiKey) {
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
     {
@@ -431,44 +482,116 @@ async function callGeminiChat(history, summary, currencySymbol, apiKey) {
         "Content-Type": "application/json",
         "x-goog-api-key": apiKey,
       },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: buildBudgetContext(summary, currencySymbol) }] },
-        contents: history.map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
-        // Thinking is off: this call only talks about numbers we already
-        // computed, so there's nothing for the model to reason through -
-        // left on, its thinking tokens eat the maxOutputTokens budget
-        // before any visible text comes out.
-        generationConfig: {
-          maxOutputTokens: 600,
-          thinkingConfig: { thinkingBudget: 0 },
-        },
-      }),
+      body: JSON.stringify(body),
     }
   );
 
   if (!response.ok) {
-    const errText = await response.text();
-    // Google's error body is JSON with a human-readable .error.message -
-    // surface just that instead of dumping the whole raw JSON blob into a
-    // chat bubble. Falls back to the raw text if it doesn't parse.
-    let message = errText;
-    try {
-      const parsed = JSON.parse(errText);
-      if (parsed?.error?.message) message = parsed.error.message;
-    } catch {
-      // not JSON - use errText as-is
+    throw new Error(parseGeminiError(await response.text()));
+  }
+
+  return response.json();
+}
+
+// Executes one function call the model asked for. Returns the plain object
+// to send back as that call's functionResponse.
+function runToolCall(name, args) {
+  if (name !== "log_spending") {
+    return { status: "error", message: `Unknown function "${name}"` };
+  }
+
+  const transactions = Array.isArray(args?.transactions) ? args.transactions : [];
+  const inserted = transactions
+    .filter((tx) => tx && Number(tx.amount) > 0)
+    .map((tx) =>
+      insert("spending", {
+        category: tx.category || "uncategorized",
+        amount: Number(tx.amount),
+        note: tx.note || "",
+        date: tx.date || undefined,
+        source: "chat",
+      })
+    );
+
+  return { status: "ok", logged: inserted.length, transactions: inserted };
+}
+
+// `history` is the full conversation so far: [{ role: "user"|"model", text }].
+// The last entry should be the user's newest message - Gemini has no
+// separate "send one message" call, the whole running transcript is
+// resent every turn. `summary`/`currencySymbol` build a fresh system
+// instruction each call, so budget edits mid-conversation (including ones
+// this very call makes via log_spending) take effect on the very next
+// reply. `attachments` (optional) are inline files - [{ mimeType, data }],
+// `data` being base64 - attached only to the newest user turn.
+// Returns { text, loggedTransactions }.
+async function callGeminiChat(history, summary, currencySymbol, apiKey, attachments = []) {
+  const contents = history.map((m, i) => {
+    const parts = [{ text: m.text }];
+    const isLastUserTurn = i === history.length - 1 && m.role === "user";
+    if (isLastUserTurn) {
+      for (const att of attachments) {
+        parts.push({ inlineData: { mimeType: att.mimeType, data: att.data } });
+      }
     }
-    throw new Error(message);
+    return { role: m.role, parts };
+  });
+
+  const loggedTransactions = [];
+  const MAX_TOOL_ROUNDS = 4;
+
+  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+    const data = await generateContent(
+      {
+        systemInstruction: { parts: [{ text: buildBudgetContext(summary, currencySymbol) }] },
+        contents,
+        tools: [LOG_SPENDING_TOOL],
+        // Thinking is off: this call only talks about numbers we already
+        // computed (or logs numbers the user/attachment already stated),
+        // so there's nothing for the model to reason through - left on,
+        // its thinking tokens eat the maxOutputTokens budget before any
+        // visible text comes out.
+        generationConfig: {
+          maxOutputTokens: 800,
+          thinkingConfig: { thinkingBudget: 0 },
+        },
+      },
+      apiKey
+    );
+
+    const parts = data.candidates?.[0]?.content?.parts || [];
+    const functionCalls = parts.filter((p) => p.functionCall);
+
+    if (functionCalls.length === 0) {
+      const text = parts.map((p) => p.text || "").join("\n");
+      if (!text) {
+        throw new Error("AI returned no content (it may have been blocked by safety filters)");
+      }
+      return { text, loggedTransactions };
+    }
+
+    // The model asked to call one or more functions: run them locally,
+    // hand back the results, and loop so it can give a final text reply
+    // that takes the outcome into account.
+    contents.push({ role: "model", parts: functionCalls });
+
+    const responseParts = functionCalls.map(({ functionCall }) => {
+      const result = runToolCall(functionCall.name, functionCall.args);
+      if (result.transactions) loggedTransactions.push(...result.transactions);
+      return { functionResponse: { name: functionCall.name, response: result } };
+    });
+
+    // Re-derive the summary so the next round's context (and the model's
+    // final reply) reflects what was just logged.
+    summary = buildSummary({
+      income: readAll("income"),
+      emis: readAll("emis"),
+      bills: readAll("bills"),
+      spending: readAll("spending"),
+    });
+
+    contents.push({ role: "function", parts: responseParts });
   }
 
-  const data = await response.json();
-  const text = (data.candidates?.[0]?.content?.parts || [])
-    .map((part) => part.text || "")
-    .join("\n");
-
-  if (!text) {
-    throw new Error("AI returned no content (it may have been blocked by safety filters)");
-  }
-
-  return text;
+  throw new Error("The assistant kept trying to make changes without giving a final answer.");
 }

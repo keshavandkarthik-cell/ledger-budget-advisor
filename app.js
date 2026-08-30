@@ -287,6 +287,78 @@ const chatForm = document.getElementById("chat-form");
 const chatInput = document.getElementById("chat-input");
 const chatSendBtn = chatForm.querySelector("button");
 const chatClearBtn = document.getElementById("chat-clear-btn");
+const chatAttachBtn = document.getElementById("chat-attach-btn");
+const chatFileInput = document.getElementById("chat-file-input");
+const chatAttachmentsEl = document.getElementById("chat-attachments");
+
+// Attachments for the message currently being composed - never persisted;
+// only the model's resulting text (and whatever it logged) survives past
+// this turn. { name, mimeType, data (base64) }
+let pendingAttachments = [];
+
+const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024; // per file
+const MAX_TOTAL_ATTACHMENT_BYTES = 18 * 1024 * 1024; // combined, Gemini's inline request limit is ~20MB
+
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",", 2)[1] || "");
+    reader.onerror = () => reject(reader.error || new Error("Failed to read file"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderAttachmentChips() {
+  chatAttachmentsEl.innerHTML = "";
+  chatAttachmentsEl.hidden = pendingAttachments.length === 0;
+
+  pendingAttachments.forEach((att, i) => {
+    const chip = document.createElement("div");
+    chip.className = "chat-attachment-chip";
+
+    const label = document.createElement("span");
+    label.textContent = att.name;
+    chip.appendChild(label);
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.addEventListener("click", () => {
+      pendingAttachments.splice(i, 1);
+      renderAttachmentChips();
+    });
+    chip.appendChild(remove);
+
+    chatAttachmentsEl.appendChild(chip);
+  });
+}
+
+chatAttachBtn.addEventListener("click", () => chatFileInput.click());
+
+chatFileInput.addEventListener("change", async () => {
+  const files = Array.from(chatFileInput.files || []);
+  chatFileInput.value = "";
+
+  for (const file of files) {
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      addErrorBubble(`"${file.name}" is too large (max 8MB per file).`);
+      continue;
+    }
+    const currentTotal = pendingAttachments.reduce((sum, a) => sum + a.data.length * 0.75, 0);
+    if (currentTotal + file.size > MAX_TOTAL_ATTACHMENT_BYTES) {
+      addErrorBubble("That's too much attached at once - send what you have, then attach the rest.");
+      break;
+    }
+    try {
+      const data = await readFileAsBase64(file);
+      pendingAttachments.push({ name: file.name, mimeType: file.type, data });
+    } catch (err) {
+      addErrorBubble(`Couldn't read "${file.name}": ${err.message}`);
+    }
+  }
+
+  renderAttachmentChips();
+});
 
 function renderChatMessages() {
   const messages = readAll("chat");
@@ -320,9 +392,21 @@ function addErrorBubble(message) {
   chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
 }
 
+function addLoggedBubble(loggedTransactions, currencySymbol) {
+  const bubble = document.createElement("div");
+  bubble.className = "chat-bubble logged";
+  const lines = loggedTransactions
+    .map((tx) => `${tx.category} — ${currencySymbol}${tx.amount}${tx.note ? ` (${tx.note})` : ""}`)
+    .join("\n");
+  bubble.textContent = `✓ Logged to Spending:\n${lines}`;
+  chatMessagesEl.appendChild(bubble);
+  chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+}
+
 async function sendChatMessage(text) {
   const trimmed = text.trim();
-  if (!trimmed) return;
+  const attachments = pendingAttachments;
+  if (!trimmed && attachments.length === 0) return;
 
   const settings = readSettings();
   if (!settings.geminiApiKey) {
@@ -331,14 +415,25 @@ async function sendChatMessage(text) {
     return;
   }
 
+  // The attached files themselves aren't persisted (localStorage isn't
+  // the place for that much binary data) - note their names in the
+  // stored text so the conversation still reads sensibly on reload.
+  const attachmentNote = attachments.length
+    ? `[Attached: ${attachments.map((a) => a.name).join(", ")}]${trimmed ? " " : ""}`
+    : "";
+  const displayText = `${attachmentNote}${trimmed}`;
+
   const messages = readAll("chat");
-  messages.push({ role: "user", text: trimmed });
+  messages.push({ role: "user", text: displayText });
   writeAll("chat", messages);
   renderChatMessages();
 
   chatInput.value = "";
+  pendingAttachments = [];
+  renderAttachmentChips();
   chatInput.disabled = true;
   chatSendBtn.disabled = true;
+  chatAttachBtn.disabled = true;
   addPendingBubble();
 
   try {
@@ -348,18 +443,27 @@ async function sendChatMessage(text) {
       bills: readAll("bills"),
       spending: readAll("spending"),
     });
+    const currencySymbol = symbolFor(settings.currency);
 
-    const reply = await callGeminiChat(
+    const { text: reply, loggedTransactions } = await callGeminiChat(
       messages,
       summary,
-      symbolFor(settings.currency),
-      settings.geminiApiKey
+      currencySymbol,
+      settings.geminiApiKey,
+      attachments
     );
 
     const updated = readAll("chat");
     updated.push({ role: "model", text: reply });
     writeAll("chat", updated);
     renderChatMessages();
+
+    if (loggedTransactions.length > 0) {
+      addLoggedBubble(loggedTransactions, currencySymbol);
+      // The Spending tab doesn't reload on tab switch, so refresh it now
+      // in case the user checks it next.
+      loadSection({ name: "spending", listId: "spending-list", totalId: "spending-total" });
+    }
   } catch (err) {
     // Not persisted: an error bubble shouldn't become part of the
     // conversation history sent to Gemini on the next turn.
@@ -368,6 +472,7 @@ async function sendChatMessage(text) {
   } finally {
     chatInput.disabled = false;
     chatSendBtn.disabled = false;
+    chatAttachBtn.disabled = false;
     chatInput.focus();
   }
 }

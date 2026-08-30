@@ -105,7 +105,7 @@
 
     <div id="chat-messages" class="chat-messages">
       <div class="chat-empty" id="chat-empty">
-        <p>Ask anything about your income, EMIs, bills, or spending — or start with a suggestion:</p>
+        <p>Ask anything about your income, EMIs, bills, or spending — tell it what you spent and it'll log it, or attach a receipt/statement — or start with a suggestion:</p>
         <div class="chat-suggestions">
           <button type="button" class="chat-suggestion" data-prompt="What can I realistically cut back on?">What can I cut back on?</button>
           <button type="button" class="chat-suggestion" data-prompt="Is my EMI load too high for my income?">Is my EMI load too high?</button>
@@ -114,8 +114,12 @@
       </div>
     </div>
 
+    <div id="chat-attachments" class="chat-attachments" hidden></div>
+
     <form id="chat-form" class="chat-form">
-      <input type="text" id="chat-input" placeholder="Ask a follow-up…" autocomplete="off" />
+      <input type="file" id="chat-file-input" accept="image/png,image/jpeg,image/webp,application/pdf" multiple hidden />
+      <button type="button" id="chat-attach-btn" class="chat-attach-btn" title="Attach a receipt or statement">📎</button>
+      <input type="text" id="chat-input" placeholder="Ask a follow-up, or describe what you spent…" autocomplete="off" />
       <button type="submit">Send</button>
     </form>
   </section>

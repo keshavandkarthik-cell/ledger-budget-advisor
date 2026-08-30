@@ -415,6 +415,16 @@ header h1 .role {
   border-bottom-left-radius: 4px;
 }
 
+.chat-bubble.logged {
+  align-self: flex-start;
+  background: rgba(143, 217, 182, 0.1);
+  border: 1px dashed rgba(143, 217, 182, 0.4);
+  color: var(--positive);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  border-bottom-left-radius: 4px;
+}
+
 .chat-form {
   display: flex;
   gap: 10px;
@@ -432,6 +442,49 @@ header h1 .role {
 }
 
 .chat-form input::placeholder { color: var(--ink-faint); }
+
+#chat-form .chat-attach-btn {
+  flex-shrink: 0;
+  width: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-input);
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+#chat-form .chat-attach-btn:hover { border-color: var(--gold); background: rgba(217, 168, 92, 0.1); }
+
+.chat-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.chat-attachment-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-input);
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+}
+
+.chat-attachment-chip button {
+  background: none;
+  border: none;
+  color: var(--negative);
+  cursor: pointer;
+  font-size: 0.9rem;
+  line-height: 1;
+  padding: 0;
+}
 
 .chat-form input:focus {
   outline: none;
