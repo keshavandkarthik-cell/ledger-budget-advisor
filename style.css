@@ -101,6 +101,19 @@ header h1 .role {
 
 .sub { color: var(--ink-muted); margin: 10px 0 0; font-size: 0.95rem; }
 
+.privacy-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 7px 14px;
+  background: rgba(143, 217, 182, 0.08);
+  border: 1px solid rgba(143, 217, 182, 0.25);
+  border-radius: 999px;
+  color: var(--positive);
+  font-size: 0.8rem;
+}
+
 /* ---------- Tabs ---------- */
 
 .tabs {
